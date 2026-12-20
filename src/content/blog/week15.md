@@ -1,5 +1,6 @@
 ---
-title: 'WEEK-15'
+title: '串起一条 BYOVD 检测流水线'
+week: 15
 description: '把第 9—14 周各自独立的检测脚本串成一条 BYOVD 检测流水线。'
 pubDate: 2026-11-09
 tags: ["Python", "BYOVD", ]

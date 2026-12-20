@@ -40,9 +40,10 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     {post.data.tags.map((tag) => <meta property="article:tag" content={tag} />)}
   </Fragment>
   <article class="post">
-    <a href="/" class="back">← 返回首页</a>
+    <a href="/#posts" class="back">← 返回文章列表</a>
     <h1>{post.data.title}</h1>
     <div class="post-meta">
+      {post.data.week && <span class="week">WEEK {post.data.week}</span>}
       <time>{post.data.pubDate.toLocaleDateString("zh-CN")}</time>
       <span class="dot">·</span>
       <span>约 {readingTime} 分钟</span>
@@ -507,8 +508,17 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
   }
 
   .post h1 {
-    font-size: 2rem;
+    font-size: clamp(1.55rem, 4vw, 2rem);
     margin: 1.2rem 0 0.5rem;
+    text-wrap: balance;
+  }
+  .post {
+    overflow-wrap: anywhere;
+  }
+  .week {
+    color: var(--accent);
+    margin-right: 0.85rem;
+    letter-spacing: 0.06em;
   }
 
   .post-meta {

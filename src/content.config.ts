@@ -7,6 +7,7 @@ const blog = defineCollection({
   // 规定每篇文章开头必须填的信息
   schema: z.object({
     title: z.string(),
+    week: z.number().int().positive().optional(),
     description: z.string(),
     pubDate: z.coerce.date(),
     // 文章标签，可选；不填则按空数组处理

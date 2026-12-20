@@ -15,8 +15,6 @@ interface Props {
   articleWide?: boolean;
   /** 是否用整张毛玻璃面板包裹内容（首页用独立卡片时关掉） */
   panel?: boolean;
-  /** 是否启用背景漂移光斑（仅首屏类页面开启） */
-  drift?: boolean;
 }
 const {
   title,
@@ -27,12 +25,12 @@ const {
   wide,
   articleWide,
   panel = true,
-  drift = false,
 } = Astro.props;
 const year = new Date().getFullYear();
 const hasHero = Astro.slots.has("hero");
 const pathname = Astro.url.pathname;
 const isHome = pathname === "/" || /^\/page\/\d+\/?$/.test(pathname);
+import ThemeToggle from "../components/ThemeToggle.astro";
 import { ClientRouter } from "astro:transitions";
 import { siteConfig } from "../config";
 
@@ -56,8 +54,8 @@ const pageTitle =
     <meta name="author" content={siteConfig.name} />
     <link rel="canonical" href={canonical} />
     {noindex && <meta name="robots" content="noindex" />}
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111114" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafaf8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111318" />
 
     <!-- 分享卡片（微信 / Telegram / X 等读取 OG） -->
     <meta property="og:type" content={ogType} />
@@ -119,7 +117,15 @@ const pageTitle =
             <a href="/" class="logo">{siteConfig.siteName}</a>
             {siteConfig.tagline && <p class="brand-sub">{siteConfig.tagline}</p>}
           </hgroup>
-          <nav class="site-nav" aria-label="主导航">
+          <div class="mobile-actions">
+            <ThemeToggle />
+            <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="主菜单">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <path d="M3 6h18M3 12h18M3 18h18" />
+              </svg>
+            </button>
+          </div>
+          <nav class="site-nav" id="main-nav" aria-label="主导航">
             <ul class="nav-links">
               <li><a href="/" class={isHome ? "active" : ""}>首页</a></li>
               <li><a href="/archive/" class={pathname.startsWith("/archive") ? "active" : ""}>归档</a></li>
@@ -143,39 +149,7 @@ const pageTitle =
                   </svg>
                 </a>
               )}
-              <button class="theme-toggle" type="button" aria-label="切换明暗模式">
-                <svg
-                  class="icon-sun"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="12" cy="12" r="4"></circle>
-                  <path
-                    d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
-                  ></path>
-                </svg>
-                <svg
-                  class="icon-moon"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                </svg>
-              </button>
+              <div class="desktop-theme"><ThemeToggle /></div>
             </div>
           </nav>
         </header>
@@ -270,24 +244,21 @@ const pageTitle =
           const { signal } = pageAbort;
 
           // 1. 明暗切换
-          const btn = document.querySelector<HTMLButtonElement>(".theme-toggle");
-          if (btn) {
+          const buttons = document.querySelectorAll<HTMLButtonElement>(".theme-toggle");
+          if (buttons.length) {
             const mq = window.matchMedia("(prefers-color-scheme: dark)");
             const resolved = () => {
               const t = document.documentElement.dataset.theme;
               if (t === "light" || t === "dark") return t;
               return mq.matches ? "dark" : "light";
             };
-            const updateIcon = () => {
+            const updateThemeLabels = () => {
               const dark = resolved() === "dark";
-              btn.querySelector(".icon-sun")?.toggleAttribute("hidden", !dark);
-              btn.querySelector(".icon-moon")?.toggleAttribute("hidden", dark);
-              btn.setAttribute(
-                "aria-label",
-                dark ? "切换到亮色模式" : "切换到暗色模式",
-              );
+              buttons.forEach((btn) => {
+                btn.setAttribute("aria-label", dark ? "切换到亮色模式" : "切换到暗色模式");
+              });
             };
-            btn.addEventListener(
+            buttons.forEach((btn) => btn.addEventListener(
               "click",
               () => {
                 const next = resolved() === "dark" ? "light" : "dark";
@@ -295,18 +266,35 @@ const pageTitle =
                 try {
                   localStorage.setItem("theme", next);
                 } catch (e) {}
-                updateIcon();
+                updateThemeLabels();
               },
               { signal },
-            );
+            ));
             mq.addEventListener(
               "change",
               () => {
-                if (!document.documentElement.dataset.theme) updateIcon();
+                if (!document.documentElement.dataset.theme) updateThemeLabels();
               },
               { signal },
             );
-            updateIcon();
+            updateThemeLabels();
+          }
+
+          const menu = document.querySelector<HTMLButtonElement>(".menu-toggle");
+          if (menu) {
+            const setOpen = (open: boolean) => menu.setAttribute("aria-expanded", String(open));
+            menu.addEventListener("click", () => setOpen(menu.getAttribute("aria-expanded") !== "true"), { signal });
+            document.addEventListener("keydown", (event) => {
+              if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
+                setOpen(false);
+                menu.focus();
+              }
+            }, { signal });
+            document.addEventListener("click", (event) => {
+              if (menu.getAttribute("aria-expanded") === "true" && event.target instanceof Element && !menu.contains(event.target)) {
+                setOpen(false);
+              }
+            }, { signal });
           }
 
           // 2. 首页首屏滚动显隐左侧栏
@@ -316,7 +304,7 @@ const pageTitle =
             const io = new IntersectionObserver(
               (entries) => {
                 for (const entry of entries) {
-                  rail.classList.toggle("rail-visible", entry.isIntersecting);
+                  rail.classList.toggle("rail-pending", !entry.isIntersecting);
                 }
               },
               { threshold: 0.05 },
@@ -372,16 +360,16 @@ const pageTitle =
 </html>
 
 <style>
-  :root,
-  [data-theme="light"] {
-    --bg: #ffffff;
-    --card: rgba(255, 255, 255, 0.88);
-    --text: #1c1917;
-    --muted: #6b7280;
-    --accent: #1c1917;
-    --border: rgba(28, 25, 23, 0.12);
-    --grid-line: rgba(28, 25, 23, 0.045);
-    --code-bg: #111318;
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#fafaf8, #111318);
+    --card: light-dark(#fff, #191c23);
+    --text: light-dark(#222833, #e6e8ed);
+    --muted: light-dark(#626d80, #a1adc2);
+    --accent: light-dark(#416aa6, #8db4f5);
+    --border: light-dark(#dbe1eb, #333b49);
+    --grid-line: light-dark(rgb(62 95 144 / 5%), rgb(170 199 255 / 5%));
+    --code-bg: light-dark(#111318, #0d1117);
     --code-text: #e6edf3;
     --dur-fast: 0.15s;
     --dur-base: 0.25s;
@@ -399,34 +387,10 @@ const pageTitle =
       "Microsoft YaHei", sans-serif;
   }
 
-  /* 系统暗色模式自动切换（未手动选择时生效） */
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #171717;
-      --card: rgba(28, 28, 28, 0.88);
-      --text: #e7e5e4;
-      --muted: #a3a3a3;
-      --accent: #e7e5e4;
-      --border: rgba(255, 255, 255, 0.12);
-      --grid-line: rgba(255, 255, 255, 0.045);
-      --code-bg: #0d1117;
-      --code-text: #e6edf3;
-    }
-  }
+  :root[data-theme="light"] { color-scheme: light; }
+  :root[data-theme="dark"] { color-scheme: dark; }
 
-  [data-theme="dark"] {
-    --bg: #171717;
-    --card: rgba(28, 28, 28, 0.88);
-    --text: #e7e5e4;
-    --muted: #a3a3a3;
-    --accent: #e7e5e4;
-    --border: rgba(255, 255, 255, 0.12);
-    --grid-line: rgba(255, 255, 255, 0.045);
-    --code-bg: #0d1117;
-    --code-text: #e6edf3;
-  }
-
-  * {
+  :global(*), :global(*::before), :global(*::after) {
     box-sizing: border-box;
   }
 
@@ -461,8 +425,12 @@ const pageTitle =
   }
 
   :global(::selection) {
-    background: var(--text);
-    color: var(--bg);
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
+    color: var(--text);
+  }
+  :global(:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
   }
 
   /* 禁用浏览器默认的视图快照交叉叠影，改由下方顺序过渡（仿 tsglz / Swup）完全接管 */
@@ -500,17 +468,16 @@ const pageTitle =
     }
   }
 
-  /* 全局纸张方格底纹（7px × 7px） */
+  /* 全局纸张方格底纹 */
   body {
     margin: 0;
     background-color: var(--bg);
-    background-size: 7px 7px;
+    background-size: 22px 22px;
     background-image:
       linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
       linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     color: var(--text);
     font-family: var(--font-ui);
-    text-shadow: 1px 1px 1px var(--grid-line);
     line-height: 1.8;
     min-height: 100vh;
   }
@@ -529,7 +496,7 @@ const pageTitle =
   .read-progress-fill {
     display: block;
     height: 100%;
-    background: var(--text);
+    background: var(--accent);
     transform: scaleX(0);
     transform-origin: left center;
     will-change: transform;
@@ -586,7 +553,7 @@ const pageTitle =
       color var(--dur-slow) var(--ease);
   }
   .logo:hover {
-    background-color: var(--text);
+    background-color: var(--accent);
     color: var(--bg);
   }
 
@@ -628,7 +595,7 @@ const pageTitle =
   .nav-links a:hover,
   .nav-links a.active,
   .site-footer a:hover {
-    background-color: var(--text);
+    background-color: var(--accent);
     color: var(--bg);
     text-decoration-color: var(--text);
   }
@@ -661,33 +628,14 @@ const pageTitle =
   }
   .nav-actions a:hover {
     color: var(--bg);
-    background-color: var(--text);
+    background-color: var(--accent);
   }
 
-  .theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    background: transparent;
-    color: var(--muted);
-    cursor: pointer;
-    transition:
-      color var(--dur-base) var(--ease),
-      border-color var(--dur-base) var(--ease),
-      background-color var(--dur-base) var(--ease);
-  }
-  .theme-toggle:hover {
-    color: var(--bg);
-    background-color: var(--text);
-    border-color: var(--text);
-  }
-  .theme-toggle svg[hidden] {
+  .mobile-actions {
     display: none;
+  }
+  .desktop-theme {
+    display: flex;
   }
 
   main.container {
@@ -714,6 +662,90 @@ const pageTitle =
   }
   .site-footer p {
     margin: 0;
+  }
+
+  @media (width < 1024px) {
+    .page-shell {
+      --gutter: clamp(16px, 5vw, 40px);
+      padding: 0 var(--gutter) 2rem;
+      max-width: 850px;
+    }
+    .site-header {
+      position: relative;
+      z-index: 5;
+      flex-direction: row;
+      justify-content: space-between;
+      min-height: 68px;
+      margin-bottom: 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-sub, .desktop-theme {
+      display: none;
+    }
+    .logo {
+      font-size: 1.2rem;
+      padding: 0;
+    }
+    .mobile-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .menu-toggle {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      cursor: pointer;
+      background: transparent;
+      color: var(--text);
+      border: 0;
+    }
+    .site-nav {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      padding: 1rem;
+      background: var(--card);
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 12px 32px rgb(15 33 65 / 12%);
+    }
+    .site-header:has([aria-expanded="false"]) .site-nav {
+      display: none;
+    }
+    .nav-links a, .nav-actions a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 42px;
+      padding: 0 0.45rem;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .nav-actions a {
+      width: 42px;
+    }
+    .glass-panel {
+      padding: 1.4rem;
+    }
+    .container-article .glass-panel {
+      margin-inline: calc(-1 * var(--gutter));
+      padding-inline: var(--gutter);
+      border: 0;
+      border-radius: 0;
+    }
+    .container:not(.container-article) {
+      padding-top: 1.5rem;
+    }
+    @media (scripting: none) {
+      .mobile-actions { display: none; }
+      .site-header { flex-direction: column; }
+      .site-header:has([aria-expanded="false"]) .site-nav {
+        display: flex;
+        position: static;
+        box-shadow: none;
+      }
+    }
   }
 
   /* 桌面端：固定 240px 工程标尺左栏 + 弹性右侧正文 */
@@ -796,7 +828,7 @@ const pageTitle =
       font-size: 0.65rem;
       line-height: 1;
       padding: 2px 4px;
-      background: var(--text);
+      background: var(--accent);
       color: var(--bg);
       border-radius: 2px;
       letter-spacing: 0.02em;
@@ -807,21 +839,18 @@ const pageTitle =
       height: 0;
       border-top: 4px solid transparent;
       border-bottom: 4px solid transparent;
-      border-left: 6px solid var(--text);
+      border-left: 6px solid var(--accent);
     }
 
     .page-shell.has-hero .side-rail {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateX(-12px);
       transition:
         opacity var(--dur-slow) var(--ease),
         transform var(--dur-slow) var(--ease);
     }
-    .page-shell.has-hero .side-rail.rail-visible {
-      opacity: 1;
-      pointer-events: auto;
-      transform: translateX(0);
+    .page-shell.has-hero .side-rail.rail-pending:not(:focus-within) {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-12px);
     }
 
     .site-header {

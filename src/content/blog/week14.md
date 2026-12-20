@@ -1,5 +1,6 @@
 ---
-title: 'WEEK-14'
+title: '用 Isolation Forest 检测驱动行为异常'
+week: 14
 description: '用第 12 周特征训练 Isolation Forest 异常检测模型：7 个特征的选取与泄露排查、只喂正常会话的无监督训练、decision_function 取负定阈值，以及与第 13 周规则引擎的同口径对比。'
 pubDate: 2026-10-31
 tags: ["Python", "机器学习"]

@@ -1,6 +1,7 @@
 ---
-title: 'WEEK-16'
-description: '对 v0.1 原型做单版本验证与性能基线'
+title: 'BYOVD 原型验证与性能基线'
+week: 16
+description: '在 Windows 10 和 11 上验证 v0.1 原型，测量资源开销、回放吞吐量与告警延迟。'
 pubDate: 2026-11-16
 tags: ["Windows", "驱动", "BYOVD", "性能测试"]
 ---
