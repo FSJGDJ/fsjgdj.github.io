@@ -105,7 +105,7 @@ const pageTitle =
       )
     }
     <slot name="hero" />
-    <div class:list={["page-shell", { "has-hero": hasHero }]}>
+    <div class:list={["page-shell", { "has-hero": hasHero, "has-toc": Astro.slots.has("toc") }]}>
       <main
         class:list={["container", { "container-wide": wide, "container-article": articleWide }]}
       >
@@ -166,10 +166,8 @@ const pageTitle =
           </div>
         </div>
       </div>
+      <slot name="toc" />
     </div>
-    <!-- glass-panel 的 backdrop-filter 会劫持后代 fixed 定位，
-         需要真正相对视口悬浮的元素（如文章目录）从这里渲染 -->
-    <slot name="toc" />
 
     <!-- 全站交互初始化：复刻 tsglz 顺序淡出/淡入切换 + ClientRouter 生命周期适配 -->
     <script>
@@ -909,6 +907,18 @@ const pageTitle =
       margin-top: 0;
       padding: 0;
       text-align: left;
+    }
+  }
+  /* 长文在宽屏为目录预留独立一栏。 */
+  @media (min-width: 1200px) {
+    .page-shell.has-toc {
+      max-width: 1560px;
+      padding-inline: clamp(2rem, 3vw, 3.5rem);
+      grid-template-columns: clamp(185px, 16vw, 230px) minmax(0, 1fr) clamp(205px, 17vw, 260px);
+      column-gap: clamp(1.6rem, 2.5vw, 2.6rem);
+    }
+    .container-article .glass-panel {
+      padding-inline: clamp(1.6rem, 2.4vw, 2.5rem);
     }
   }
 </style>

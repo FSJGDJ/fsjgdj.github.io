@@ -1,0 +1,175 @@
+---
+import type { MarkdownHeading } from "astro";
+interface Props { headings: MarkdownHeading[] }
+const outline = Astro.props.headings.filter(({ depth }) => depth === 2 || depth === 3);
+---
+{outline.length > 0 && (
+  <article-toc>
+    <button type="button" aria-controls="article-outline" aria-expanded="false">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+        <path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>
+      </svg>
+      目录
+    </button>
+    <nav id="article-outline" aria-label="文章目录">
+      <strong>文章目录</strong>
+      <ol>
+        {outline.map(({ depth, slug, text }) => (
+          <li class:list={{ sub: depth === 3 }}>
+            <a href={`#${slug}`}>{text}</a>
+          </li>
+        ))}
+      </ol>
+      <a class="top" href="#article-title">↑ 回到标题</a>
+    </nav>
+  </article-toc>
+)}
+<script>
+  class ArticleToc extends HTMLElement {
+    private controller?: AbortController;
+    connectedCallback() {
+      this.controller = new AbortController();
+      const { signal } = this.controller;
+      const button = this.querySelector("button")!;
+      const list = this.querySelector("ol")!;
+      const items = Array.from(list.querySelectorAll("a"), link => ({
+        link, heading: document.getElementById(decodeURIComponent(link.hash.slice(1)))!,
+      })).filter(item => item.heading);
+      if (!items.length) return;
+
+      const setOpen = (open: boolean) => button.setAttribute("aria-expanded", String(open));
+      button.onclick = () => {
+        setOpen(button.getAttribute("aria-expanded") !== "true");
+        reveal();
+      };
+      this.querySelector("nav")!.onclick = e => {
+        if (e.target instanceof Element && e.target.closest("a")) setOpen(false);
+      };
+      document.addEventListener("click", e => {
+        if (e.target instanceof Node && !this.contains(e.target)) setOpen(false);
+      }, { signal });
+      document.addEventListener("keydown", e => {
+        if (e.key === "Escape" && button.getAttribute("aria-expanded") === "true") {
+          setOpen(false);
+          button.focus();
+        }
+      }, { signal });
+
+      let active: HTMLAnchorElement | undefined;
+      function reveal() {
+        if (!active || !list.clientHeight) return;
+        const offset = active.offsetTop - list.scrollTop;
+        if (offset < 0 || offset + active.offsetHeight > list.clientHeight) {
+          list.scrollTop = active.offsetTop - list.clientHeight / 3;
+        }
+      }
+      let frame = 0;
+      function update() {
+        frame = 0;
+        let current = items[0];
+        for (const item of items) {
+          if (item.heading.getBoundingClientRect().top > 88) break;
+          current = item;
+        }
+        if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) {
+          current = items[items.length - 1];
+        }
+        if (current.link === active) return;
+        active?.removeAttribute("aria-current");
+        active = current.link;
+        active.setAttribute("aria-current", "location");
+        reveal();
+      }
+      const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+      window.addEventListener("scroll", schedule, { signal, passive: true });
+      window.addEventListener("resize", schedule, { signal });
+      const observer = new ResizeObserver(schedule);
+      observer.observe(document.getElementById("article-body")!);
+      signal.addEventListener("abort", () => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+      });
+      update();
+    }
+    disconnectedCallback() { this.controller?.abort(); }
+  }
+  customElements.define("article-toc", ArticleToc);
+</script>
+<style>
+  article-toc {
+    position: sticky;
+    top: 4.5rem;
+    margin-block: 4.5rem 2rem;
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    color: var(--muted);
+    font-size: .88rem;
+  }
+  button { display: none; }
+  strong { font-size: 1rem; letter-spacing: .1em; color: var(--text); }
+  ol {
+    position: relative;
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0;
+    max-height: calc(100dvh - 13rem);
+    overflow: auto;
+    scrollbar-width: thin;
+    overscroll-behavior: contain;
+  }
+  a {
+    display: block;
+    line-height: 1.6;
+    color: inherit;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+  li a {
+    border-left: 2px solid var(--border);
+    padding: .45rem .65rem;
+  }
+  .sub a { padding-left: 1.6rem; font-size: .82rem; }
+  a:hover, a[aria-current] { color: var(--accent); }
+  a[aria-current] {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    border-color: currentColor;
+    font-weight: 600;
+  }
+  .top { font-size: .82rem; }
+  @media (width < 1200px) and (scripting: enabled) {
+    article-toc {
+      position: fixed;
+      inset: auto 1rem max(1.2rem, env(safe-area-inset-bottom)) auto;
+      z-index: 12;
+      margin: 0;
+    }
+    button, nav {
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 24px rgb(14 38 75 / 14%);
+    }
+    button {
+      display: flex;
+      align-items: center;
+      gap: .42rem;
+      padding: .75rem 1rem;
+      color: var(--accent);
+      border-radius: 2rem;
+      cursor: pointer;
+    }
+    button[aria-expanded="false"] + nav { display: none; }
+    nav {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + .7rem);
+      width: min(21rem, 100vw - 2rem);
+      padding: 1.1rem;
+      border-radius: 14px;
+    }
+    ol { max-height: min(52dvh, 100dvh - 14rem); }
+  }
+  @media (width < 1200px) and (scripting: none) {
+    article-toc { position: static; grid-area: 2 / 2; }
+  }
+</style>

@@ -7,116 +7,170 @@ const posts = (await getCollection("blog")).sort(
   (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
 );
 
-// 按年份分组
-const byYear = new Map<number, typeof posts>();
+// 日期来自 Markdown 中的日历日期，按 UTC 分组，避免部署时区改变日期。
+type Posts = typeof posts;
+const years = new Map<number, Map<number, Posts>>();
 for (const post of posts) {
-  const year = post.data.pubDate.getFullYear();
-  if (!byYear.has(year)) byYear.set(year, []);
-  byYear.get(year)!.push(post);
+  const date = post.data.pubDate;
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() + 1;
+  if (!years.has(year)) years.set(year, new Map());
+  const months = years.get(year)!;
+  if (!months.has(month)) months.set(month, []);
+  months.get(month)!.push(post);
 }
-const years = [...byYear.keys()].sort((a, b) => b - a);
+const dateKey = (date: Date) => date.toISOString().slice(0, 10);
+function calendar(year: number, entries: Posts) {
+  const byDay = new Map<string, Posts>();
+  for (const post of entries) {
+    const key = dateKey(post.data.pubDate);
+    if (!byDay.has(key)) byDay.set(key, []);
+    byDay.get(key)!.push(post);
+  }
+  const days = [];
+  for (let d = new Date(Date.UTC(year, 0, 1)); d.getUTCFullYear() === year; d.setUTCDate(d.getUTCDate() + 1)) {
+    const key = dateKey(d);
+    days.push({ key, weekday: (d.getUTCDay() + 6) % 7 + 1, articles: byDay.get(key) ?? [] });
+  }
+  return days;
+}
 ---
 
 <Layout title="归档" description={`${siteConfig.siteName}的全部文章归档，共 ${posts.length} 篇，按发布时间倒序。`}>
-  <section class="hero">
-    <h1>归档</h1>
-    <p class="subtitle">共 {posts.length} 篇文章</p>
-  </section>
-
-  {
-    years.map((year) => (
-      <section class="year-group">
-        <h2 class="year">{year}</h2>
-        <ul class="archive-list">
-          {byYear.get(year)!.map((post) => (
-            <li>
-              <a class="archive-item" href={`/blog/${post.id}`}>
-                <time>{post.data.pubDate.toLocaleDateString("zh-CN")}</time>
-                <span class="title">{post.data.title}</span>
-              </a>
-            </li>
-          ))}
-        </ul>
+  <header>
+    <h1>文章归档</h1>
+    <span>共 {posts.length} 篇</span>
+  </header>
+  {Array.from(years, ([year, months]) => {
+    const entries = Array.from(months.values()).flat();
+    const days = calendar(year, entries);
+    return (
+      <section>
+        <h2>{year}{years.size > 1 && <span>{entries.length} 篇</span>}</h2>
+        <div class="calendar" aria-label={`${year} 年写作日历`} role="group">
+          <div class="months" aria-hidden="true">
+            {Array.from({length: 12}, (_, i) => <span>{i + 1}月</span>)}
+          </div>
+          <div class="days">
+            {days.map(({ key, weekday, articles }) => articles.length ? (
+              <a
+                style={`grid-row: ${weekday}`}
+                class:list={["day", { multiple: articles.length > 1 }]}
+                href={`#day-${key}`}
+                aria-label={`${key} 发布 ${articles.length} 篇，跳到文章`}
+                title={`${key} · ${articles.map(p => p.data.title).join(" / ")}`}
+              />
+            ) : <span aria-hidden="true" class="day" style={`grid-row: ${weekday}`} />)}
+          </div>
+          <div class="legend"><i class="day"></i> 未发布 <i class="day published"></i> 1 篇 <i class="day multiple"></i> 多篇</div>
+        </div>
+        {Array.from(months, ([month, articles]) => (
+          <div class="month">
+            <h3>{month} 月</h3>
+            <ul>
+              {articles.map(({id, data}, index) => {
+                const key = dateKey(data.pubDate);
+                const first = !index || dateKey(articles[index - 1].data.pubDate) !== key;
+                return (
+                  <li id={first ? `day-${key}` : undefined}>
+                    <a href={`/blog/${id}/`}>
+                      <time datetime={key}>{key.slice(-2)} 日</time>
+                      <span>{data.title}</span>
+                      {data.week && <small>WEEK {data.week}</small>}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
       </section>
-    ))
-  }
+    );
+  })}
 </Layout>
 
 <style>
-  .hero {
-    margin-bottom: 2.5rem;
-  }
-  .hero h1 {
-    font-size: 2.2rem;
-    margin: 0 0 0.4rem;
-    color: var(--text);
-  }
-  .subtitle {
-    color: var(--muted);
-    margin: 0;
-    font-size: 0.95rem;
-  }
-
-  .year-group {
-    margin-bottom: 2rem;
-  }
-  .year {
-    font-size: 1.25rem;
-    color: var(--muted);
-    margin: 0 0 0.6rem;
-  }
-
-  .archive-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-  .archive-list li {
-    border-bottom: 1px solid var(--border);
-  }
-  .archive-list li:last-child {
-    border-bottom: none;
-  }
-
-  .archive-item {
+  header, h2, .legend, .months {
     display: flex;
     align-items: baseline;
-    gap: 1rem;
-    padding: 0.7rem 0 0.7rem 0.5rem;
-    text-decoration: none;
-    color: var(--text);
-    position: relative;
-    transition: padding-left 0.2s;
+    justify-content: space-between;
   }
-  .archive-item::before {
+  h1 { font-size: clamp(1.7rem, 4vw, 2.1rem); margin: 0; }
+  h2 {
+    margin: 1.8rem 0 .85rem;
+    font: 600 1.5rem var(--font-mono);
+    color: var(--accent);
+    gap: 1rem;
+  }
+  h2::after { content: ""; flex: 1; height: 1px; align-self: center; background: var(--border); }
+  h2 span { order: 1; }
+  header span, h2 span { color: var(--muted); font: .9rem var(--font-ui); }
+  .calendar { margin-bottom: 1.6rem; }
+  .months, .legend { color: var(--muted); font-size: .74rem; }
+  .months { display: grid; grid-template-columns: repeat(12, 1fr); margin-bottom: .35rem; }
+  .days {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    grid-template-rows: repeat(7, auto);
+    gap: clamp(1px, .22vw, 4px);
+  }
+  .day {
+    display: block;
+    aspect-ratio: 1;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--muted) 12%, transparent);
+  }
+  a.day, .published { background: var(--accent); }
+  .day.multiple { background: color-mix(in srgb, var(--accent) 48%, var(--text)); }
+  a.day:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .legend { justify-content: flex-end; align-items: center; gap: .45rem; margin-top: .55rem; }
+  .legend i { width: .65rem; margin-left: .45rem; }
+  .month { position: relative; padding: 0 0 1.55rem 1.6rem; }
+  .month::before {
     content: "";
     position: absolute;
+    inset: .8rem auto 0 .32rem;
+    width: 1px;
+    background: var(--border);
+  }
+  .month:not(:last-child)::before { bottom: -.8rem; }
+  .month:last-child { padding-bottom: 0; }
+  h3 { margin: 0 0 .4rem; font-size: 1.1rem; color: var(--accent); }
+  h3::before {
+    content: "";
+    position: absolute;
+    top: .44rem;
     left: 0;
-    top: 1.1rem;
-    width: 3px;
-    height: 1.1rem;
-    border-radius: 2px;
+    width: .7rem;
+    height: .7rem;
+    border-radius: 50%;
     background: var(--accent);
-    opacity: 0;
-    transition: opacity 0.2s;
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 13%, var(--card));
   }
-  .archive-item:hover {
-    padding-left: 0.9rem;
+  ul { padding: 0; margin: 0; list-style: none; }
+  li { scroll-margin: 25vh; }
+  li a {
+    display: flex;
+    align-items: baseline;
+    gap: 1.1rem;
+    padding: .68rem .35rem;
+    line-height: 1.65;
+    color: var(--text);
+    text-decoration: none;
+    overflow-wrap: anywhere;
   }
-  .archive-item:hover::before {
-    opacity: 1;
-  }
-  .archive-item:hover .title {
-    color: var(--accent);
-  }
-
-  .archive-item time {
-    flex-shrink: 0;
-    color: var(--muted);
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
-  }
-  .archive-item .title {
-    transition: color 0.2s;
+  li + li { border-top: 1px dashed var(--border); }
+  time, small { white-space: nowrap; color: var(--muted); font: .85rem var(--font-mono); }
+  small { margin-left: auto; color: var(--accent); font-size: .75rem; }
+  li a:hover, li:target a { color: var(--accent); }
+  li:target { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  @media (max-width: 640px) {
+    .month { padding-left: 1.45rem; }
+    li a { font-size: .94rem; gap: .65rem; }
+    .months span:nth-child(even), small { display: none; }
+    .months { grid-template-columns: repeat(6, 1fr); }
+    .day { border-radius: 1px; }
+    time { font-size: .78rem; }
   }
 </style>
