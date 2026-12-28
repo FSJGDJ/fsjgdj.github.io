@@ -48,6 +48,12 @@
     color: var(--accent);
     border-color: currentColor;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-toggle:hover svg { transform: rotate(24deg); }
+    .theme-toggle svg { transition: transform .3s var(--ease); }
+    :global(html.changing-theme) .theme-toggle svg { animation: rotate-icon .48s ease-out; }
+    @keyframes rotate-icon { from { transform: rotate(-100deg); } }
+  }
   .icon-sun { display: none; }
   :global([data-theme="dark"]) .icon-moon { display: none; }
   :global([data-theme="dark"]) .icon-sun { display: block; }

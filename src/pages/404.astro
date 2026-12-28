@@ -46,8 +46,6 @@ const latest = (await getCollection("blog"))
     font-family: var(--font-mono);
     font-size: 4.5rem;
     line-height: 1;
-    color: var(--accent);
-    opacity: 0.85;
   }
   .notfound h1 {
     margin: 0.8rem 0 0.4rem;
@@ -60,7 +58,7 @@ const latest = (await getCollection("blog"))
     font-size: 0.95rem;
   }
   .hint a {
-    color: var(--accent);
+    color: inherit;
   }
 
   .latest {
@@ -95,7 +93,7 @@ const latest = (await getCollection("blog"))
     color: var(--text);
   }
   .latest a:hover span {
-    color: var(--accent);
+    text-decoration: underline;
   }
   .latest time {
     flex-shrink: 0;

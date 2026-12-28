@@ -52,6 +52,10 @@ const constellations = [
   }
   svg, span { position: absolute; }
   svg { width: min(21vw, 335px); opacity: .57; }
+  :global(html[data-theme="dark"]) .sky svg { opacity: .8; }
+  @media (prefers-color-scheme: dark) {
+    :global(html:not([data-theme="light"])) .sky svg { opacity: .8; }
+  }
   .dipper { left: 9%; top: 22%; }
   .cassiopeia { right: 9%; bottom: 24%; }
   span { font-size: .7rem; line-height: 1; opacity: .52; }

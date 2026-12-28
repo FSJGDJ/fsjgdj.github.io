@@ -99,7 +99,6 @@ function calendar(year: number, entries: Posts) {
   h2 {
     margin: 1.8rem 0 .85rem;
     font: 600 1.5rem var(--font-mono);
-    color: var(--accent);
     gap: 1rem;
   }
   h2::after { content: ""; flex: 1; height: 1px; align-self: center; background: var(--border); }
@@ -136,7 +135,7 @@ function calendar(year: number, entries: Posts) {
   }
   .month:not(:last-child)::before { bottom: -.8rem; }
   .month:last-child { padding-bottom: 0; }
-  h3 { margin: 0 0 .4rem; font-size: 1.1rem; color: var(--accent); }
+  h3 { margin: 0 0 .4rem; font-size: 1.1rem; }
   h3::before {
     content: "";
     position: absolute;
@@ -162,8 +161,8 @@ function calendar(year: number, entries: Posts) {
   }
   li + li { border-top: 1px dashed var(--border); }
   time, small { white-space: nowrap; color: var(--muted); font: .85rem var(--font-mono); }
-  small { margin-left: auto; color: var(--accent); font-size: .75rem; }
-  li a:hover, li:target a { color: var(--accent); }
+  small { margin-left: auto; font-size: .75rem; }
+  li a:hover span, li:target a span { text-decoration: underline; text-underline-offset: .2em; }
   li:target { background: color-mix(in srgb, var(--accent) 9%, transparent); }
   @media (max-width: 640px) {
     .month { padding-left: 1.45rem; }

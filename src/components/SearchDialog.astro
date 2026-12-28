@@ -1,0 +1,95 @@
+<dialog id="site-search" aria-label="站内搜索">
+  <div class="query">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/>
+    </svg>
+    <input type="search" placeholder="搜索文章、标签、正文…" aria-label="搜索关键词" autocomplete="off" maxlength="100" autofocus
+      role="combobox" aria-controls="search-results" aria-expanded="true" aria-autocomplete="list" />
+    <button type="button" class="close" aria-label="关闭搜索">Esc</button>
+  </div>
+  <section hidden>
+    <div class="row">最近搜索<button type="button" class="clear">清空</button></div>
+    <div class="history"></div>
+  </section>
+  <div role="status" class="row">正在加载文章…</div>
+  <div id="search-results" role="listbox" aria-label="搜索结果"></div>
+  <footer><span>↑ ↓　选择</span><span>Enter　打开</span><span>Esc　关闭</span></footer>
+</dialog>
+<script>
+  import { initSearch } from "../scripts/search";
+  document.addEventListener("astro:page-load", initSearch);
+</script>
+<style is:global>
+  html:has(#site-search[open]) { overflow: hidden; }
+  #site-search {
+    background: var(--card);
+    color: var(--text);
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    width: min(40rem, 94vw);
+    margin: min(12dvh, 7rem) auto auto;
+    max-height: 80dvh;
+    box-shadow: 0 22px 90px #0b152c33;
+    font-size: .9rem;
+  }
+  #site-search[open] { display: flex; flex-direction: column; }
+  #site-search::backdrop { background: #11192755; backdrop-filter: blur(5px); }
+  #site-search :is(.query, .row, footer, .history) {
+    display: flex;
+    align-items: center;
+    padding: .6rem 1.3rem;
+    gap: .75rem;
+  }
+  #site-search .query { border-bottom: 1px solid var(--border); padding-block: .9rem; }
+  #site-search :is(input, button, a) { color: inherit; font: inherit; }
+  #site-search input {
+    border: 0;
+    accent-color: var(--text);
+    background: transparent;
+    min-width: 0;
+    flex: 1;
+    font-size: 1.05rem;
+    outline: none;
+  }
+  #site-search input::placeholder { color: currentColor; opacity: 1; }
+  #site-search button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    padding: .25rem .6rem;
+    border-radius: 7px;
+  }
+  #site-search .row { justify-content: space-between; font-size: .82rem; }
+  #site-search .history { padding-top: 0; flex-wrap: wrap; gap: .45rem; }
+  #site-search .history button { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #search-results { overflow: auto; overscroll-behavior: contain; padding: 0 .65rem .7rem; }
+  #search-results a {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: .3rem 1rem;
+    text-decoration: none;
+    padding: .8rem;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+  }
+  #site-search button:hover, #search-results a[aria-selected="true"] { background: var(--highlight); }
+  #search-results strong { font: 600 1rem/1.55 var(--font-serif); text-wrap: balance; }
+  #search-results time { font: .75rem var(--font-mono); }
+  #search-results small { grid-column: 1 / -1; font-size: .83rem; line-height: 1.7; }
+  #search-results mark { color: inherit; background: #f6c85166; border-radius: 2px; }
+  #site-search footer { border-top: 1px solid var(--border); font-size: .75rem; justify-content: flex-end; }
+  @media (max-width: 600px) {
+    #site-search { margin-top: 4dvh; max-height: 85dvh; }
+    #site-search .query { padding: .7rem; }
+    #site-search footer { display: none; }
+    #search-results a { grid-template-columns: 1fr; }
+    #site-search .history { flex-wrap: nowrap; overflow: auto; }
+    #site-search .history button { flex-shrink: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #site-search[open] { animation: search-in .2s ease-out; }
+    @keyframes search-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } }
+  }
+</style>

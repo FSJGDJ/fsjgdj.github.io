@@ -57,6 +57,17 @@
         dialog.querySelector(".count")!.textContent = `${index + 1} / ${images.length}`;
         if (!dialog.open) dialog.showModal();
         zoom(1);
+        if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+          const from = source.getBoundingClientRect();
+          const to = stage.getBoundingClientRect();
+          const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+          const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+          const visible = from.bottom > 0 && from.top < innerHeight;
+          view.animate([
+            { opacity: .25, transform: visible ? `translate(${dx}px,${dy}px) scale(.55)` : "scale(.97)" },
+            { opacity: 1, transform: "none" }
+          ], { duration: 240, easing: "ease-out" });
+        }
       }
       images.forEach((img, i) => {
         if (img.closest("a, button")) return;
@@ -158,7 +169,7 @@
     border: 0;
     padding: 0;
     background: rgb(8 13 24 / 96%);
-    color: #eef4ff;
+    color: #fff;
   }
   dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   header, footer {

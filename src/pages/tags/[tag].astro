@@ -11,38 +11,30 @@ export async function getStaticPaths() {
   const posts = await getCollection("blog");
   const map = new Map<string, typeof posts>();
   for (const post of posts) {
-    for (const tag of post.data.tags ?? []) {
+    for (const tag of new Set(post.data.tags)) {
       if (!map.has(tag)) map.set(tag, []);
       map.get(tag)!.push(post);
     }
   }
+  const allTags = [...map].map(([name, list]) => ({ name, count: list.length }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "zh-CN"));
   return [...map.entries()].map(([tag, list]) => ({
     params: { tag },
-    props: { tag, posts: list },
+    props: { tag, posts: list, allTags },
   }));
 }
 
-const { tag, posts } = Astro.props;
+const { tag, posts, allTags } = Astro.props;
 
 // 页内统一按时间倒序
 posts.sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
-
-// 同标签的其它文章（侧栏）
-const tagCount = new Map<string, number>();
-for (const post of await getCollection("blog")) {
-  for (const t of post.data.tags ?? [])
-    tagCount.set(t, (tagCount.get(t) ?? 0) + 1);
-}
-const allTags = [...tagCount.entries()]
-  .map(([name, count]) => ({ name, count }))
-  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
 const title = `标签：${tag}`;
 ---
 
 <Layout title={title} description={`${siteConfig.siteName} 里标记为「${tag}」的文章，共 ${posts.length} 篇。`}>
   <section class="hero">
-    <p class="crumb"><a href="/">首页</a> / <a href="/archive/">归档</a> / 标签</p>
+    <p class="crumb"><a href="/">首页</a> / <a href="/tags/">全部标签</a> / {tag}</p>
     <h1>{title}</h1>
     <p class="subtitle">共 {posts.length} 篇文章</p>
   </section>
@@ -56,10 +48,7 @@ const title = `标签：${tag}`;
             <a class="post-card" href={`/blog/${post.id}/`}>
               <div class="post-meta">
                 <time>{post.data.pubDate.toLocaleDateString("zh-CN")}</time>
-                <span class="dot">·</span>
-                <span>{stats.words.toLocaleString("en-US")} 字</span>
-                <span class="dot">·</span>
-                <span>{stats.minutes} 分钟</span>
+                <span>{stats.words.toLocaleString("en-US")} 字 · {stats.minutes} 分钟</span>
               </div>
               <h2>{post.data.title}</h2>
               <p>{post.data.description}</p>
@@ -91,10 +80,11 @@ const title = `标签：${tag}`;
     text-decoration: none;
   }
   .crumb a:hover {
-    color: var(--accent);
+    text-decoration: underline;
   }
   .hero h1 {
-    font-size: 2.2rem;
+    font-size: clamp(1.65rem, 8vw, 2.2rem);
+    overflow-wrap: anywhere;
     margin: 0 0 0.4rem;
   }
   .subtitle {
@@ -129,8 +119,10 @@ const title = `标签：${tag}`;
   }
   .post-meta {
     display: flex;
+    flex-wrap: wrap;
+    white-space: nowrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: .15rem .85rem;
     color: var(--muted);
     font-size: 0.8rem;
     font-family: var(--font-mono);
@@ -138,9 +130,11 @@ const title = `标签：${tag}`;
   .post-card h2 {
     margin: 0.4rem 0 0.3rem;
     font-size: 1.25rem;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
   }
   .post-card:hover h2 {
-    color: var(--accent);
+    text-decoration: underline;
   }
   .post-card p {
     margin: 0;
@@ -161,6 +155,11 @@ const title = `标签：${tag}`;
     letter-spacing: 0.05em;
   }
 
+  @media (max-width: 380px) {
+    .post-card { padding: .85rem; }
+    .post-meta { font-size: .75rem; }
+    .post-card h2 { font-size: 1.125rem; }
+  }
   @media (prefers-reduced-motion: reduce) {
     .post-card {
       transition: none;

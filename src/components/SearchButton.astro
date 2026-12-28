@@ -1,0 +1,41 @@
+---
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+---
+<button type="button" class:list={["search-trigger", { compact }]} aria-label="搜索文章" aria-haspopup="dialog" aria-keyshortcuts="Control+k Meta+k">
+  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+    <circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/>
+  </svg>
+  {!compact && <><span>搜索</span><kbd>Ctrl K</kbd></>}
+</button>
+<style>
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    padding: .3rem 0;
+    color: var(--text);
+    background: none;
+    border: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  kbd {
+    padding: .12rem .35rem;
+    font: .67rem var(--font-mono);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .compact {
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  button:hover kbd, .compact:hover { border-color: currentColor; }
+  @media (width < 1024px) { button:not(.compact) { display: none; } }
+  @media (scripting: none) { button { display: none; } }
+</style>

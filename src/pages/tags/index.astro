@@ -1,0 +1,60 @@
+---
+import Layout from "../../layouts/Layout.astro";
+import { getCollection } from "astro:content";
+
+const posts = await getCollection("blog");
+const counts = new Map<string, number>();
+for (const post of posts) {
+  for (const tag of new Set(post.data.tags)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+}
+const tags = [...counts].sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "zh-CN"));
+---
+<Layout title="标签">
+  <header>
+    <h1>全部标签</h1>
+    <span>{tags.length} 个标签 · {posts.length} 篇文章</span>
+  </header>
+  <ul>
+    {tags.map(([tag, count]) => (
+      <li>
+        <a href={`/tags/${encodeURIComponent(tag)}/`}>
+          <span>{tag}</span>
+          <span class="count">{count} 篇</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</Layout>
+
+<style>
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .6rem;
+    font-size: .88rem;
+  }
+  h1 { margin: 0; font-size: clamp(1.7rem, 4vw, 2.1rem); }
+  ul {
+    margin: 1.8rem 0 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0 1.8rem;
+  }
+  a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .65rem;
+    padding: 1rem .3rem;
+    color: var(--text);
+    text-decoration: none;
+    border-bottom: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .count { font: .75rem var(--font-mono); white-space: nowrap; }
+  a:hover, a:focus-visible { border-bottom-color: currentColor; background: var(--highlight); }
+</style>

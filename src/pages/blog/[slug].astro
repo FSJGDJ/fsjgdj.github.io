@@ -113,7 +113,7 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     font-size: 0.9rem;
   }
   .back:hover {
-    color: var(--accent);
+    text-decoration: underline;
   }
 
   .post h1 {
@@ -125,7 +125,6 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     overflow-wrap: anywhere;
   }
   .week {
-    color: var(--accent);
     margin-right: 0.85rem;
     letter-spacing: 0.06em;
   }
@@ -159,7 +158,6 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
       background-color var(--dur-base) var(--ease);
   }
   .tag:hover {
-    color: var(--accent);
     border-color: var(--accent);
   }
   @media (prefers-reduced-motion: reduce) {
@@ -219,7 +217,7 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     overflow: hidden;
   }
   .post-nav-item:not(.empty):hover .post-nav-title {
-    color: var(--accent);
+    text-decoration: underline;
   }
   @media (max-width: 560px) {
     .post-nav {
@@ -244,13 +242,13 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     font-size: 0.9rem;
   }
   .back-home a:hover {
-    color: var(--accent);
+    text-decoration: underline;
   }
 
   .content {
     margin-top: 2rem;
-    font-size: 1rem;
-    line-height: 1.75;
+    font-size: 1.0625rem;
+    line-height: 1.9;
   }
 
   .content :global(h2) {
@@ -267,14 +265,19 @@ const tagHref = (tag: string) => `/tags/${encodeURIComponent(tag)}/`;
     scroll-margin-top: 4.5rem;
   }
   .content :global(p) {
-    margin: 1rem 0;
+    margin: 1.25em 0;
   }
   .content :global(a) {
-    color: var(--accent);
+    color: inherit;
+    text-underline-offset: .25em;
+    text-decoration-thickness: 1px;
+  }
+  .content :global(a:hover) {
+    text-decoration-thickness: 2px;
   }
   .content :global(code) {
     background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent);
+    color: inherit;
     padding: 0.15em 0.4em;
     border-radius: 6px;
     font-size: 0.9em;

@@ -30,6 +30,13 @@ const year = new Date().getFullYear();
 const hasHero = Astro.slots.has("hero");
 const pathname = Astro.url.pathname;
 const isHome = pathname === "/" || /^\/page\/\d+\/?$/.test(pathname);
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/noto-serif-sc/600.css";
+import "@fontsource/noto-sans-sc/400.css";
+import "lxgw-wenkai-webfont/lxgwwenkai-regular.css";
+import SearchButton from "../components/SearchButton.astro";
+import SearchDialog from "../components/SearchDialog.astro";
 import ThemeToggle from "../components/ThemeToggle.astro";
 import { ClientRouter } from "astro:transitions";
 import { siteConfig } from "../config";
@@ -104,6 +111,7 @@ const pageTitle =
         </div>
       )
     }
+    <SearchDialog />
     <slot name="hero" />
     <div class:list={["page-shell", { "has-hero": hasHero, "has-toc": Astro.slots.has("toc") }]}>
       <main
@@ -118,6 +126,7 @@ const pageTitle =
             {siteConfig.tagline && <p class="brand-sub">{siteConfig.tagline}</p>}
           </hgroup>
           <div class="mobile-actions">
+            <SearchButton compact />
             <ThemeToggle />
             <button type="button" class="menu-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="主菜单">
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
@@ -126,11 +135,15 @@ const pageTitle =
             </button>
           </div>
           <nav class="site-nav" id="main-nav" aria-label="主导航">
+            <SearchButton />
             <ul class="nav-links">
-              <li><a href="/" class={isHome ? "active" : ""}>首页</a></li>
-              <li><a href="/archive/" class={pathname.startsWith("/archive") ? "active" : ""}>归档</a></li>
+              <li><a href="/" aria-current={isHome ? "page" : undefined}>首页</a></li>
+              <li><a href="/archive/" aria-current={pathname.startsWith("/archive") ? "page" : undefined}>归档</a></li>
               <li>
-                <a href="https://github.com/FSJGDJ" target="_blank" rel="noopener">GitHub</a>
+                <a href="/tags/" aria-current={pathname.startsWith("/tags/") ? "page" : undefined}>标签</a>
+              </li>
+              <li>
+                <a href="https://github.com/FSJGDJ?tab=repositories" target="_blank" rel="noopener" title="在 GitHub 查看项目">项目 <span aria-hidden="true">↗</span></a>
               </li>
             </ul>
             <div class="nav-actions">
@@ -169,14 +182,14 @@ const pageTitle =
       <slot name="toc" />
     </div>
 
-    <!-- 全站交互初始化：复刻 tsglz 顺序淡出/淡入切换 + ClientRouter 生命周期适配 -->
+    <!-- 全站交互和页面切换 -->
     <script>
       (function () {
-        const LEAVE_MS = 500;
+        const LEAVE_MS = 140;
         const reducedMotion = () =>
           window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-        // 1. 离开当前页：先让旧 <main> 向下 1rem 淡出，与网络请求并行等待
+        // 1. 离开当前页：先让旧 <main> 向下 8px 淡出，与网络请求并行等待
         document.addEventListener("astro:before-preparation", (ev) => {
           const e = ev as Event & {
             from: URL;
@@ -208,7 +221,7 @@ const pageTitle =
           };
         });
 
-        // 2. 替换 DOM 前：同步暗色主题，并把新页面预置为“上方 -1rem 透明”入场态
+        // 2. 替换 DOM 前：同步暗色主题，并把新页面预置为“上方 -8px 透明”入场态
         document.addEventListener("astro:before-swap", (ev) => {
           const e = ev as Event & { newDocument: Document };
           try {
@@ -256,18 +269,36 @@ const pageTitle =
                 btn.setAttribute("aria-label", dark ? "切换到亮色模式" : "切换到暗色模式");
               });
             };
-            buttons.forEach((btn) => btn.addEventListener(
-              "click",
-              () => {
-                const next = resolved() === "dark" ? "light" : "dark";
+            buttons.forEach(btn => btn.addEventListener("click", () => {
+              const next = resolved() === "dark" ? "light" : "dark";
+              const apply = () => {
                 document.documentElement.dataset.theme = next;
-                try {
-                  localStorage.setItem("theme", next);
-                } catch (e) {}
+                try { localStorage.setItem("theme", next); } catch {}
                 updateThemeLabels();
-              },
-              { signal },
-            ));
+              };
+              if (reducedMotion() || !document.startViewTransition) {
+                apply();
+                return;
+              }
+
+              const rect = btn.getBoundingClientRect();
+              const x = rect.left + rect.width / 2;
+              const y = rect.top + rect.height / 2;
+              const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+              const root = document.documentElement;
+              if (root.classList.contains("changing-theme")) return;
+              root.style.setProperty("--reveal-at", x + "px " + y + "px");
+              root.style.setProperty("--reveal-size", Math.ceil(radius) + "px");
+              root.classList.add("changing-theme");
+              const change = document.startViewTransition(apply);
+              // 旋转手机或调整窗口会取消快照，浏览器仍会应用主题。
+              change.ready.catch(() => {});
+              change.finished.finally(() => {
+                root.classList.remove("changing-theme");
+                root.style.removeProperty("--reveal-at");
+                root.style.removeProperty("--reveal-size");
+              });
+            }, { signal }));
             mq.addEventListener(
               "change",
               () => {
@@ -309,6 +340,21 @@ const pageTitle =
             );
             io.observe(shell);
             signal.addEventListener("abort", () => io.disconnect());
+          }
+
+          if (!reducedMotion()) {
+            const reveal = new IntersectionObserver(entries => {
+              for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                entry.target.animate(
+                  [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+                  { duration: 320, easing: "ease-out" },
+                );
+                reveal.unobserve(entry.target);
+              }
+            });
+            document.querySelectorAll(".post-item, .post-card, .month").forEach(item => reveal.observe(item));
+            signal.addEventListener("abort", () => reveal.disconnect());
           }
 
           // 3. 工程标尺游标 + 顶部阅读进度条（共用 rAF 节流）
@@ -362,26 +408,29 @@ const pageTitle =
     color-scheme: light dark;
     --bg: light-dark(#fafaf8, #111318);
     --card: light-dark(#fff, #191c23);
-    --text: light-dark(#222833, #e6e8ed);
-    --muted: light-dark(#626d80, #a1adc2);
+    --text: light-dark(#000, #f5f5f5);
+    --muted: var(--text);
+    /* 蓝色只用于图形、边框和底色。 */
     --accent: light-dark(#416aa6, #8db4f5);
+    --highlight: color-mix(in srgb, var(--accent) 18%, var(--card));
     --border: light-dark(#dbe1eb, #333b49);
     --grid-line: light-dark(rgb(62 95 144 / 5%), rgb(170 199 255 / 5%));
-    --code-bg: light-dark(#111318, #0d1117);
-    --code-text: #e6edf3;
+    --code-bg: light-dark(#f8f9fb, #0d1117);
+    --code-bar: light-dark(#edf0f5, #1c2534);
     --dur-fast: 0.15s;
     --dur-base: 0.25s;
     --dur-slow: 0.3s;
     --ease: cubic-bezier(0.4, 0, 0.2, 1);
     --font-mono:
-      "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular",
+      "JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, "SFMono-Regular",
       Menlo, monospace;
+    --font-kai: "LXGW WenKai", "Kaiti SC", KaiTi, var(--font-serif);
     --font-serif:
       "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong",
       "SimSun", serif;
     --font-ui:
-      "Source Sans Pro", "Roboto", "Helvetica", "Helvetica Neue",
-      "Source Han Sans SC", "Source Han Sans TC", "PingFang SC",
+      "Inter Variable", "Inter", "Helvetica", "Helvetica Neue",
+      "Source Han Sans SC", "Noto Sans SC", "PingFang SC",
       "Microsoft YaHei", sans-serif;
   }
 
@@ -431,28 +480,38 @@ const pageTitle =
     outline-offset: 4px;
   }
 
-  /* 禁用浏览器默认的视图快照交叉叠影，改由下方顺序过渡（仿 tsglz / Swup）完全接管 */
   :global(::view-transition-old(root)),
   :global(::view-transition-new(root)) {
     animation: none;
+    mix-blend-mode: normal;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* 仅在切换主题时覆盖 Astro 为 html 生成的过渡名称。 */
+    :global(html.changing-theme) { view-transition-name: root; }
+    :global(html.changing-theme::view-transition-new(root)) {
+      animation: theme-reveal .48s ease-out both;
+    }
+    @keyframes theme-reveal {
+      from { clip-path: circle(0 at var(--reveal-at)); }
+      to { clip-path: circle(var(--reveal-size) at var(--reveal-at)); }
+    }
   }
 
-  /* 与 tsglz.vercel.app 一致的顺序切换效果：
-     先旧内容向下 1rem 淡出，再新内容从上方 -1rem 平滑落位淡入；左侧栏全程稳固不动 */
   main.container {
     opacity: 1;
     transform: translateY(0);
     transition:
-      opacity 0.5s linear,
-      transform 0.5s linear;
+      opacity 0.22s ease-out,
+      transform 0.22s ease-out;
   }
   :global(html.is-leaving) main.container {
     opacity: 0;
-    transform: translateY(1rem);
+    transform: translateY(8px);
+    transition-duration: .14s;
   }
   :global(html.is-entering) main.container {
     opacity: 0;
-    transform: translateY(-1rem);
+    transform: translateY(-8px);
     transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
@@ -476,6 +535,7 @@ const pageTitle =
       linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     color: var(--text);
     font-family: var(--font-ui);
+    text-autospace: normal;
     line-height: 1.8;
     min-height: 100vh;
   }
@@ -551,11 +611,11 @@ const pageTitle =
       color var(--dur-slow) var(--ease);
   }
   .logo:hover {
-    background-color: var(--accent);
-    color: var(--bg);
+    background-color: var(--highlight);
   }
 
   .brand-sub {
+    font-family: var(--font-kai);
     margin: 0;
     font-size: 0.85rem;
     color: var(--muted);
@@ -579,27 +639,33 @@ const pageTitle =
     gap: 0.9rem 1.2rem;
   }
 
-  .nav-links a,
-  .site-footer a {
+  .nav-links a, .site-footer a {
     color: var(--text);
-    padding: 2px 3px;
-    text-decoration: underline;
-    text-decoration-thickness: 0.1em;
-    text-underline-offset: 3px;
-    transition:
-      background-color var(--dur-slow) var(--ease),
-      color var(--dur-slow) var(--ease);
+    text-underline-offset: .25em;
   }
-  .nav-links a:hover,
-  .nav-links a.active,
-  .site-footer a:hover {
-    background-color: var(--accent);
-    color: var(--bg);
-    text-decoration-color: var(--text);
+  .nav-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    text-decoration: none;
   }
-  .nav-links a.active {
-    font-weight: 600;
+  .nav-links a[aria-current] { font-weight: 600; }
+  .nav-links a span { font-size: .78rem; }
+  .nav-links a::before {
+    content: "";
+    width: 1.4rem;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(.32);
+    transform-origin: left;
   }
+  .nav-links a:is([aria-current], :hover, :focus-visible)::before { transform: scaleX(1); }
+  .nav-links a[aria-current]::before { height: 2px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .nav-links a::before { transition: transform .22s ease; }
+    .ruler-vernier { transition: transform .1s ease-out; }
+  }
+  .site-footer a:hover { background: var(--highlight); }
 
   .ruler-track {
     display: none;
@@ -625,8 +691,7 @@ const pageTitle =
       background-color var(--dur-base) var(--ease);
   }
   .nav-actions a:hover {
-    color: var(--bg);
-    background-color: var(--accent);
+    background-color: var(--highlight);
   }
 
   .mobile-actions {
@@ -712,6 +777,9 @@ const pageTitle =
     .site-header:has([aria-expanded="false"]) .site-nav {
       display: none;
     }
+    .nav-links { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .9rem; }
+    .nav-links a { white-space: nowrap; }
+    .nav-links a::before { width: .85rem; }
     .nav-links a, .nav-actions a {
       display: inline-flex;
       align-items: center;
@@ -826,8 +894,8 @@ const pageTitle =
       font-size: 0.65rem;
       line-height: 1;
       padding: 2px 4px;
-      background: var(--accent);
-      color: var(--bg);
+      background: var(--highlight);
+      color: var(--text);
       border-radius: 2px;
       letter-spacing: 0.02em;
     }
@@ -855,7 +923,7 @@ const pageTitle =
       order: 0;
       align-items: flex-start;
       text-align: left;
-      gap: 2rem;
+      gap: clamp(.6rem, 3vh, 1.8rem);
       margin-bottom: 0;
       width: 100%;
     }
@@ -890,13 +958,13 @@ const pageTitle =
 
     .site-nav {
       align-items: flex-start;
-      gap: 1.25rem;
+      gap: clamp(.45rem, 2vh, 1.1rem);
     }
 
     .nav-links {
       flex-direction: column;
       align-items: flex-start;
-      gap: 0.65rem;
+      gap: clamp(.2rem, 1vh, .65rem);
     }
 
     .nav-actions {
@@ -909,6 +977,13 @@ const pageTitle =
       text-align: left;
     }
   }
+  @media (min-width: 1024px) and (max-height: 670px) {
+    .side-rail { padding-block: 1.25rem; min-height: 480px; }
+    .ruler-track { top: 1.25rem; bottom: 1.25rem; }
+    .brand-group { writing-mode: horizontal-tb; }
+    .logo, .logo:hover { padding: 0; font-size: 1.22rem; }
+  }
+
   /* 长文在宽屏为目录预留独立一栏。 */
   @media (min-width: 1200px) {
     .page-shell.has-toc {
